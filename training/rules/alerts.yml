@@ -1,0 +1,77 @@
+groups:
+  - name: traffic
+    rules:
+      - alert: TrafficSpike
+        expr: service:http_requests:rate5m > 2 * sum by (service) (rate(http_requests_total[1h] offset 10m))
+        for: 2m
+        labels: {severity: info}
+        annotations:
+          summary: "{{ $labels.service }}: traffic is more than 2× the last hour's average"
+
+  - name: errors
+    rules:
+      - alert: HighErrorRate
+        expr: service:http_requests_errors:ratio_rate5m > 0.05
+        for: 2m
+        keep_firing_for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.service }}: {{ $value | humanizePercentage }} of requests fail"
+
+  - name: latency
+    rules:
+      - alert: HighLatencyP99
+        expr: service:http_request_duration_seconds:p99_5m > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }}: p99 latency is {{ $value | humanizeDuration }}"
+
+  - name: resources
+    rules:
+      - alert: MemoryLeak
+        expr: predict_linear(process_memory_bytes[15m], 3600) > 2 * 1024 * 1024 * 1024
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }}: memory will pass 2 GiB within an hour"
+      - alert: DiskWillFillIn4Hours
+        expr: predict_linear(disk_free_bytes[30m], 4 * 3600) < 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }}: disk {{ $labels.device }} will be full within 4 hours"
+      - alert: QueueBacklog
+        expr: queue_depth > 1000 and deriv(queue_depth[10m]) > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }}: queue {{ $labels.queue }} has {{ $value }} jobs and is growing"
+
+  - name: target
+    rules:
+      - alert: TargetDown
+        expr: up{job=~"api|checkout"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} cannot be scraped"
+      - alert: ProcessRestarted
+        expr: sum by (service, instance) (resets(http_requests_total[5m])) > 0
+        labels: {severity: info}
+        annotations:
+          summary: "{{ $labels.instance }} restarted (counters were reset)"
+      - alert: HighCardinality
+        expr: count by (service, instance) (http_requests_total) > 1000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.instance }} exports {{ $value }} series of http_requests_total"
+      - alert: EndpointGone
+        expr: |
+          absent_over_time(http_requests_total{service="api", path="/api/products"}[5m])
+            and on () count(up{job="api"} == 1) > 0
+        for: 1m
+        labels: {severity: info}
+        annotations:
+          summary: "/api/products stopped receiving traffic"

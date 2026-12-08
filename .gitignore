@@ -22,3 +22,7 @@ Makefile.local.mk
 
 # NodeJS
 node_modules
+
+# Go
+/metrics-generator
+/dist

@@ -1,0 +1,40 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s # a hanging target (target_down = hang) times out after this
+  evaluation_interval: 5s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
+
+# The generators export instance, service and env labels themselves.
+# honor_labels keeps them, and the relabeling gives the synthetic series
+# (up, scrape_*) the same values (instance without the port), so joins work.
+scrape_configs:
+  - job_name: api
+    honor_labels: true
+    static_configs:
+      - targets: [api-1:8000, api-2:8000, api-3:8000]
+        labels: {service: api, env: training}
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):\\d+"
+        target_label: instance
+
+  - job_name: checkout
+    honor_labels: true
+    static_configs:
+      - targets: [checkout-1:8000]
+        labels: {service: checkout, env: training}
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):\\d+"
+        target_label: instance
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]

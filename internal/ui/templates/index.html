@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>metrics-generator{{with .Instance}} · {{.}}{{end}}</title>
+<link rel="stylesheet" href="/static/vendor/uPlot.min.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-prometheus-url="{{.PrometheusURL}}">
+<header>
+  <div class="brand">
+    <h1>metrics-generator</h1>
+    {{with .Service}}<span class="tag">service={{.}}</span>{{end}}
+    {{with .Instance}}<span class="tag">instance={{.}}</span>{{end}}
+    {{with .Env}}<span class="tag">env={{.}}</span>{{end}}
+    <span class="tag" id="target-status">target up</span>
+  </div>
+  <div class="actions">
+    <label class="ramp">Ramp changes over
+      <select id="ramp">
+        <option value="">no ramp</option>
+        <option value="10s">10s</option>
+        <option value="30s">30s</option>
+        <option value="1m">1m</option>
+        <option value="5m">5m</option>
+      </select>
+    </label>
+    <a class="button" href="/metrics" target="_blank">/metrics</a>
+    <button id="reset" class="secondary" title="Stop all presets and return every knob and path to its default">Reset knobs</button>
+  </div>
+</header>
+
+<main>
+  <section class="controls">
+    {{range .Groups}}
+    <article class="card" data-group="{{.Name}}">
+      <h2>{{.Title}}</h2>
+      {{range .Specs}}
+      <div class="knob" data-knob="{{.Name}}">
+        <div class="knob-head">
+          <label for="knob-{{.Name}}">{{.Label}}</label>
+          <span class="badges"></span>
+        </div>
+        {{if .Options}}
+        <div class="segmented" id="knob-{{.Name}}">
+          {{range $i, $o := .Options}}<button type="button" data-option="{{$i}}">{{$o}}</button>{{end}}
+        </div>
+        {{else}}
+        <div class="knob-row">
+          <input type="range" id="knob-{{.Name}}">
+          <input type="number" class="num" aria-label="{{.Label}} value">
+          <span class="unit">{{.Unit}}</span>
+        </div>
+        {{end}}
+        <p class="help">{{.Help}}</p>
+      </div>
+      {{end}}
+      {{if eq .Name "target"}}
+      <div class="knob">
+        <div class="knob-head"><label>Restart</label></div>
+        <button id="restart" class="secondary">Restart process</button>
+        <p class="help">Resets all counters, histograms and the summary to 0, empties the queue and frees memory.</p>
+      </div>
+      <div class="knob">
+        <div class="knob-head"><label>Paths and per-path overrides</label></div>
+        <table class="paths">
+          <thead><tr><th>Path</th><th>req/s</th><th>errors %</th><th>median ms</th><th>spread σ</th><th></th></tr></thead>
+          <tbody id="paths"></tbody>
+        </table>
+        <form id="add-path" class="add-path">
+          <input type="text" name="path" placeholder="/api/new" required pattern="/\S*">
+          <button type="submit" class="secondary">Add path</button>
+        </form>
+        <p class="help">Leave a cell empty to use the global value (shown in grey). Removing a path makes its series disappear.</p>
+      </div>
+      {{end}}
+      <details class="queries">
+        <summary>PromQL to try</summary>
+        <ul>
+          {{range .Queries}}
+          <li><span class="q-title">{{.Title}}</span><code>{{.Expr}}</code><span class="q-actions"><button type="button" class="link copy" data-expr="{{.Expr}}">copy</button><a class="prom" data-expr="{{.Expr}}" target="_blank">open in Prometheus</a></span></li>
+          {{end}}
+        </ul>
+      </details>
+    </article>
+    {{end}}
+
+    <h2 class="section-title">Presets</h2>
+    <p class="section-help">Shortcuts that move knobs for you. Moving a knob by hand while a preset runs takes it back from the preset.</p>
+    <div class="presets">
+      {{range .Presets}}
+      <article class="card preset" data-preset="{{.Name}}">
+        <div class="preset-head">
+          <h3>{{.Title}}</h3>
+          <span class="status"></span>
+        </div>
+        <p class="help">{{.Description}}</p>
+        <form class="preset-form">
+          {{range .Params}}
+          <label>{{.Label}}{{with .Unit}} <span class="unit">({{.}})</span>{{end}}
+            {{if eq .Kind "number"}}<input type="number" name="{{.Name}}" value="{{.Default}}" min="{{.Min}}" max="{{.Max}}" step="any" data-kind="number">
+            {{else if eq .Kind "select"}}<select name="{{.Name}}" data-kind="select">{{$d := .Default}}{{range .Options}}<option {{if eq . $d}}selected{{end}}>{{.}}</option>{{end}}</select>
+            {{else if eq .Kind "path"}}<select name="{{.Name}}" data-kind="path" data-default="{{.Default}}"><option value="">{{if eq .Name "remove"}}last path{{else}}all paths{{end}}</option></select>
+            {{else}}<input type="text" name="{{.Name}}" value="{{.Default}}" data-kind="string">{{end}}
+          </label>
+          {{end}}
+          {{if .Timed}}
+          <label>Duration <span class="unit">(0 = until stopped)</span>
+            <input type="text" name="duration" value="{{if eq .DefaultDuration "0s"}}0{{else}}{{.DefaultDuration}}{{end}}" data-kind="duration">
+          </label>
+          {{end}}
+          <div class="preset-actions">
+            <button type="submit">{{if .Timed}}Start{{else}}Apply{{end}}</button>
+            {{if .Timed}}<button type="button" class="secondary stop" disabled>Stop</button>{{end}}
+          </div>
+        </form>
+        <details class="queries">
+          <summary>PromQL and alert</summary>
+          <ul>
+            {{range .Queries}}
+            <li><span class="q-title">{{.Title}}</span><code>{{.Expr}}</code><span class="q-actions"><button type="button" class="link copy" data-expr="{{.Expr}}">copy</button><a class="prom" data-expr="{{.Expr}}" target="_blank">open in Prometheus</a></span></li>
+            {{end}}
+          </ul>
+          <pre class="alert">{{.Alert}}</pre>
+        </details>
+      </article>
+      {{end}}
+    </div>
+  </section>
+
+  <aside class="charts">
+    <div class="charts-head">
+      <h2>Live</h2>
+      <span class="help">What the generator produced in the last 15 minutes (per second, before Prometheus scrapes it).</span>
+    </div>
+    <div class="chart" id="chart-rate"></div>
+    <div class="chart" id="chart-errors"></div>
+    <div class="chart" id="chart-latency"></div>
+    <div class="chart" id="chart-inflight"></div>
+    <div class="chart" id="chart-queue"></div>
+    <div class="chart" id="chart-memory"></div>
+    <div class="chart" id="chart-disk"></div>
+  </aside>
+</main>
+
+<footer>metrics-generator {{.Version}} · <a href="/version">/version</a> · <a href="/healthz">/healthz</a> · <a href="/api/knobs">/api/knobs</a> · <a href="/api/presets">/api/presets</a></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/vendor/uPlot.iife.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

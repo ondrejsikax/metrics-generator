@@ -22,7 +22,7 @@ Names follow Prometheus conventions (base units, `_total` suffix on counters).
 | `http_requests_in_flight` | Gauge | `path` | Saturation, `max_over_time` |
 | `queue_depth` | Gauge | `queue` | Saturation alerts |
 | `process_memory_bytes` | Gauge | none | `predict_linear`, `deriv` |
-| `disk_free_bytes` | Gauge | `device` | `predict_linear` disk-full alerts |
+| `disk_free_bytes`, `disk_size_bytes` | Gauge | `device` | `predict_linear` disk-full alerts, free % |
 | `app_build_info` | Gauge (always 1) | `version`, `commit` | `group_left` joins |
 
 Every series also gets the target labels `instance`, `service` and `env` from the scrape config or from flags.

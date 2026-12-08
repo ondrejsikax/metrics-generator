@@ -1,0 +1,12 @@
+# A second service with its own paths and a slower, lower-traffic profile.
+paths: [/cart, /cart/items, /payment, /confirm]
+methods: {GET: 40, POST: 50, DELETE: 10}
+knobs:
+  request_rate: 15
+  latency_median: 0.12
+  latency_spread: 0.6
+  memory_bytes: 536870912 # 512 MiB
+presets:
+  traffic-spike:
+    duration: 10m
+    params: {factor: 3}

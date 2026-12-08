@@ -1,0 +1,47 @@
+# Example configuration. All fields are optional; the values below are the defaults.
+# Precedence: flags > environment variables (MG_*) > this file > defaults.
+
+listen: ":8000"
+tick: 1s
+# Labels added to every metric. Empty = not added.
+instance: ""
+service: ""
+env: ""
+# Used for the "open in Prometheus" links in the UI.
+prometheus_url: http://localhost:9090
+# Also export the Go runtime and process metrics.
+go_collector: false
+# Period of the sine wave that modulates the request rate.
+seasonality_period: 1h
+
+# HTTP methods and their weights.
+methods: {GET: 70, POST: 20, PUT: 5, DELETE: 5}
+paths: [/api/users, /api/orders, /api/products, /api/checkout]
+histogram_buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10]
+disk_size_bytes: 107374182400 # 100 GiB
+
+# Default knob values, in base units (seconds, bytes, req/s, %).
+# "Reset knobs" returns to these.
+knobs:
+  request_rate: 50
+  seasonality_amplitude: 0.3
+  noise: 0.1
+  error_rate: 1
+  latency_median: 0.05
+  latency_spread: 0.5
+  memory_bytes: 268435456 # 256 MiB
+  memory_slope: 0
+  disk_free_bytes: 85899345920 # 80 GiB
+  disk_slope: 0
+  queue_consumer_speed: 1.5
+  target_down: 0 # 0 = off, 1 = 500, 2 = hang
+  high_cardinality: 0
+
+# Default duration and parameters of presets.
+presets:
+  traffic-spike:
+    duration: 5m
+    params: {factor: 5}
+  error-burst:
+    duration: 5m
+    params: {percent: 20}

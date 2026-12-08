@@ -1,0 +1,10 @@
+route:
+  receiver: training
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 1h
+
+# No notifications: watch the alerts in the Alertmanager UI (http://localhost:9093).
+receivers:
+  - name: training

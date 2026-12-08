@@ -1,0 +1,67 @@
+# Training stack: 3 replicas of the "api" service, 1 replica of "checkout",
+# Prometheus, Alertmanager and Grafana.
+#
+#   docker compose -f training/docker-compose.yml up -d --build
+#
+# Generator UIs: http://localhost:8001 (api-1), :8002 (api-2), :8003 (api-3), :8004 (checkout-1)
+# Prometheus: http://localhost:9090  Alertmanager: http://localhost:9093  Grafana: http://localhost:3000
+
+x-generator: &generator
+  build: ..
+  image: ghcr.io/ondrejsikax/metrics-generator:latest
+  restart: unless-stopped
+
+services:
+  api-1:
+    <<: *generator
+    command: [--service=api, --env=training, --instance=api-1]
+    ports: ["8001:8000"]
+  api-2:
+    <<: *generator
+    command: [--service=api, --env=training, --instance=api-2]
+    ports: ["8002:8000"]
+  api-3:
+    <<: *generator
+    command: [--service=api, --env=training, --instance=api-3]
+    ports: ["8003:8000"]
+  checkout-1:
+    <<: *generator
+    command: [--service=checkout, --env=training, --instance=checkout-1, --config=/etc/metrics-generator/checkout.yaml]
+    volumes: ["./checkout.yaml:/etc/metrics-generator/checkout.yaml:ro"]
+    ports: ["8004:8000"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    command: [--config.file=/etc/alertmanager/alertmanager.yml]
+    volumes: ["./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"]
+    ports: ["9093:9093"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/metrics-generator.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
